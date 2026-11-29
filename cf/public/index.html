@@ -124,7 +124,7 @@ tr.now td.day{box-shadow:inset 3px 0 0 var(--accent)}
 <script src="/schedule.js"></script>
 <script>
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let me=null, vapid="", done=new Set(), colors={}, notes=[], notifyOn={}, note="", pending=false, pushMsg="", pushOn=false, loaded=false;
+let me=null, vapid="", doneAt={}, done=new Set(), colors={}, notes=[], notifyOn={}, note="", pending=false, pushMsg="", pushOn=false, loaded=false;
 let view="today", cur=new Date(); cur=new Date(cur.getFullYear(),cur.getMonth(),cur.getDate());
 const today=new Date(cur);
 try{const v=localStorage.getItem("view"); if(["today","week","rules"].includes(v)) view=v}catch(e){}
@@ -147,11 +147,12 @@ async function api(url,body,method){
 async function refresh(){
   try{
     const s=await api("/api/state");
-    done=new Set(s.done); colors=s.colors||{}; notes=s.notes||[]; notifyOn=s.notifyOn||{}; vapid=s.vapid||vapid; pushOn=!!s.subscribed&&("Notification" in window)&&Notification.permission==="granted"; loaded=true; note=""; render();
+    done=new Set(s.done); doneAt=s.doneAt||{}; colors=s.colors||{}; notes=s.notes||[]; notifyOn=s.notifyOn||{}; vapid=s.vapid||vapid; pushOn=!!s.subscribed&&("Notification" in window)&&Notification.permission==="granted"; loaded=true; note=""; render();
   }catch(e){note="Нет связи с сервером. Показаны последние данные.";render()}
 }
 function toggle(k,on,p){
-  on?done.add(k):done.delete(k); render();
+  if(on){done.add(k);doneAt[k]=iso(today)}else{done.delete(k);delete doneAt[k]}
+  render();
   api("/api/done",{key:k,on}).catch(()=>{note="Не удалось сохранить отметку.";refresh()});
 }
 function overdue(d,t){
@@ -160,16 +161,16 @@ function overdue(d,t){
 }
 // дела человека на день: свои и перенесённые с прошлых дней (только на сегодня)
 function itemsFor(d,p){
-  const isT=iso(d)===iso(today);
-  const own=assign(d)[p].map(t=>({t,k:key(d,p,t),lock:isT?lockedBy(done,d,p,t):[]}));
-  const car=iso(d)===iso(today)?carried(done,d,p).map(c=>({t:c.t,k:c.key,from:c.o})):[];
+  const isT=iso(d)===iso(today), ds=iso(d);
+  const own=assign(d)[p].map(t=>{const k=key(d,p,t);return {t,k,on:isDone(k),lock:isT?lockedBy(done,d,p,t,doneAt):[]}});
+  const car=carried(done,d,p,doneAt).map(c=>({t:c.t,k:c.key,from:c.o,on:c.on}));
   return {own,car};
 }
 const pts=l=>l.reduce((s,x)=>s+TASKS[x.t][1],0);
 function taskRows(d,p){
   const ok=canTick(p), it=itemsFor(d,p);
   const row=x=>{
-    const on=isDone(x.k);
+    const on=x.on;
     const locked=!on&&x.lock&&x.lock.length>0&&!parent();
     const tag=locked?`<span class="from">ждёт: сначала ${x.lock.map(q=>NAMES[q]).join(", ")} делает пропущенное</span>`:x.from?`<span class="from">с ${x.from.getDate()} ${MONTHS[x.from.getMonth()]}</span>`:(!on&&overdue(d,x.t)?'<span class="late">просрочено</span>':"");
     return `<label class="task${on?" done":""}${ok&&!locked?"":" locked"}"><input type="checkbox" data-k="${x.k}" data-p="${p}" ${on?"checked":""} ${ok&&!locked?"":"disabled"}><span class="t">${TASKS[x.t][0]}${tag}</span><span class="b">${TASKS[x.t][1]}</span></label>`;
@@ -190,7 +191,7 @@ function renderRole(){
 }
 function parentSummary(){
   const rows=NAMES.map((_,p)=>{
-    const it=itemsFor(cur,p), all=it.own.concat(it.car), total=pts(all), left=all.filter(x=>!isDone(x.k)), got=total-pts(left);
+    const it=itemsFor(cur,p), all=it.own.concat(it.car), total=pts(all), left=all.filter(x=>!x.on), got=total-pts(left);
     const names=left.map(x=>TASKS[x.t][0]);
     const txt=got===total?"сделано всё, можно похвалить":got===0?"ничего не отмечено: "+names.join(", "):`${got} из ${total}, осталось: ${names.join(", ")}`;
     return `<div><b class="pc" style="--h:${hueOf(p)}">${NAMES[p]}</b><span>${txt}</span></div>`;
@@ -205,7 +206,7 @@ function childBanners(){
     h+=`<div class="msg"><div class="row"><span><b>Сообщение ${fr}:</b> ${esc(n.text)}</span><button class="btn" data-seen="${esc(n.id)}">Понятно</button></div></div>`;
   });
   if(iso(cur)===iso(today)){
-    const it=itemsFor(cur,mp), left=it.own.concat(it.car).filter(x=>!isDone(x.k)), hr=new Date().getHours();
+    const it=itemsFor(cur,mp), left=it.own.concat(it.car).filter(x=>!x.on), hr=new Date().getHours();
     if(left.length&&hr>=18) h+=`<div class="alert">${hr>=20?"Пора закончить. ":""}Осталось сделать: ${left.map(x=>TASKS[x.t][0]).join(", ")}.</div>`;
   }
   return h;
@@ -220,7 +221,7 @@ function renderToday(){
    <button class="nbtn" data-nav="1" aria-label="Следующий день">→</button></div><div class="grid">`;
   const order=[0,1,2,3]; if(me&&!parent()){order.splice(order.indexOf(me.person),1);order.unshift(me.person)}
   order.forEach(p=>{
-    const it=itemsFor(cur,p), all=it.own.concat(it.car), total=pts(all), got=pts(all.filter(x=>isDone(x.k)));
+    const it=itemsFor(cur,p), all=it.own.concat(it.car), total=pts(all), got=pts(all.filter(x=>x.on));
     const mine=me&&!parent()&&me.person===p;
     let extra="";
     if(parent()||!mine){

@@ -19,6 +19,8 @@ function nowParts() {
 }
 const todayDate = () => { const n = nowParts(); return new Date(n.y, n.m - 1, n.d); };
 const leftText = left => left.map(t => S.TASKS[t][0]).join(", ");
+const dayFmt = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" });
+const dateOf = ms => dayFmt.format(new Date(ms));
 const KEY_RE = /^(\d{4})-(\d{2})-(\d{2})_([0-3])_([a-zA-Z]+)$/;
 
 export class Family extends DurableObject {
@@ -66,14 +68,18 @@ export class Family extends DurableObject {
     return ok;
   }
 
+  doneMap(d) {
+    const done = new Set(), doneAt = {};
+    for (const r of this.q("SELECT key,at FROM done WHERE key >= ?", S.iso(S.addDays(d, -8)))) { done.add(r.key); doneAt[r.key] = dateOf(r.at); }
+    return { done, doneAt };
+  }
   // дела на сегодня: свои и перенесённые с прошлых дней
   dayStatus(d) {
-    const done = new Set(this.q("SELECT key FROM done WHERE key >= ?", S.iso(S.addDays(d, -8))).map(r => r.key));
+    const { done, doneAt } = this.doneMap(d);
     return S.assign(d).map((list, p) => {
-      const car = S.carried(done, d, p).map(c => c.t);
-      const all = list.concat(car);
-      const left = list.filter(t => !done.has(S.key(d, p, t))).concat(car);
-      const total = S.sumPts(all);
+      const car = S.carried(done, d, p, doneAt);
+      const total = S.sumPts(list) + S.sumPts(car.map(c => c.t));
+      const left = list.filter(t => !done.has(S.key(d, p, t))).concat(car.filter(c => !c.on).map(c => c.t));
       return { p, total, got: total - S.sumPts(left), left };
     });
   }
@@ -120,7 +126,8 @@ export class Family extends DurableObject {
       const notes = parent ? this.q("SELECT id,to_p,text,at,from_w FROM notes ORDER BY at DESC LIMIT 40")
                            : this.q("SELECT id,to_p,text,at,from_w FROM notes WHERE to_p=? AND seen=0 ORDER BY at", person);
       return json({
-        done: this.q("SELECT key FROM done WHERE key >= ?", from).map(r => r.key),
+        done: this.q("SELECT key,at FROM done WHERE key >= ?", from).map(r => r.key),
+        doneAt: Object.fromEntries(this.q("SELECT key,at FROM done WHERE key >= ?", from).map(r => [r.key, dateOf(r.at)])),
         colors: Object.fromEntries(this.q("SELECT person,hue FROM colors").map(r => [r.person, r.hue])),
         notes: notes.map(r => ({ id: r.id, to: r.to_p, text: r.text, at: r.at, from: r.from_w || "parent" })),
         notifyOn: parent ? Object.fromEntries([0, 1, 2, 3].map(i => [i, !!have["k" + i]])) : undefined,
@@ -135,8 +142,8 @@ export class Family extends DurableObject {
       if (!S.TASKS[t] || !S.assign(d)[p].includes(t)) return json({ error: "bad_task" }, 400);
       if (!parent && person !== p) return json({ error: "forbidden" }, 403);
       if (body.on && !parent && S.iso(d) === S.iso(todayDate()) && S.assign(d)[p].includes(t)) {
-        const done = new Set(this.q("SELECT key FROM done WHERE key >= ?", S.iso(S.addDays(d, -8))).map(r => r.key));
-        const lock = S.lockedBy(done, d, p, t);
+        const { done, doneAt } = this.doneMap(d);
+        const lock = S.lockedBy(done, d, p, t, doneAt);
         if (lock.length) return json({ error: "locked", by: lock.map(q => S.NAMES[q]) }, 409);
       }
       if (body.on) this.q("INSERT OR REPLACE INTO done (key,by,at) VALUES (?,?,?)", body.key, who, Date.now());

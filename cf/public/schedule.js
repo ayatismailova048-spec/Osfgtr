@@ -39,18 +39,23 @@ const sumPts=l=>l.reduce((a,k)=>a+TASKS[k][1],0);
 const key=(d,p,t)=>iso(d)+"_"+p+"_"+t;
 // Невыполненные дела прошлых дней (до 7 дней назад) переходят к тому же человеку. Считается с этой даты.
 const CARRY_FROM=new Date(2026,10,26);
-function carried(done,d,p){
-  const out=[];
+function carried(done,d,p,doneAt){
+  const out=[], ds=iso(d);
   for(let k=7;k>=1;k--){
     const o=addDays(d,-k); if(o<CARRY_FROM)continue;
-    for(const t of assign(o)[p]) if(!done.has(key(o,p,t))) out.push({t,o,key:key(o,p,t)});
+    for(const t of assign(o)[p]){
+      const kk=key(o,p,t); let show,on;
+      if(doneAt){ const dd=doneAt[kk]; show=!dd||dd>=ds; on=!!dd&&dd<=ds; }  // дело видно на каждом дне, пока оно не сделано
+      else { show=!done.has(kk); on=false; }
+      if(show) out.push({t,o,key:kk,on});
+    }
   }
   return out;
 }
 // Своё дело на сегодня закрыто, пока другой человек не сделает такое же пропущенное дело
-function lockedBy(done,d,p,t){
+function lockedBy(done,d,p,t,doneAt){
   const who=[];
-  for(let q=0;q<NAMES.length;q++) if(q!==p&&carried(done,d,q).some(c=>c.t===t)) who.push(q);
+  for(let q=0;q<NAMES.length;q++) if(q!==p&&carried(done,d,q,doneAt).some(c=>c.t===t&&!c.on)) who.push(q);
   return who;
 }
 if(typeof module!=="undefined")module.exports={NAMES,DEFHUE,HUES,TASKS,ORDER,FREQ,DEADLINE,DEFAULT_DEADLINE,CYCLE,DAYS,SHORT,MONTHS,REF,iso,addDays,dow,monday,dayN,fmt,assign,sumPts,key,CARRY_FROM,carried,lockedBy};
