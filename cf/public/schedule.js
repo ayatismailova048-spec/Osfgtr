@@ -20,6 +20,8 @@ const CYCLE=[
  [['dishAM','cook','cat'],['dishPM','water','trash'],['table','stove'],['vac','water','trash','bread']],
  [['dishAM','cook','cat'],['dishPM','vac','trash'],['fridge','trash','bread'],['table','stove']],
  [['dishAM','cook','cat'],['dishPM','water','trash'],['table','stove'],['vac','water','trash','bread']]];
+// Справка к заданиям (значок «i» рядом с названием)
+const INFO={cook:"Либо готовишь еду, либо, если еда уже есть, разогреваешь её и кормишь всех. Если кто-то остался не накормлен, готовка не засчитывается."};
 const DAYS=["Понедельник","Вторник","Среда","Четверг","Пятница","Суббота","Воскресенье"];
 const SHORT=["Пн","Вт","Ср","Чт","Пт","Сб","Вс"];
 const MONTHS=["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
@@ -58,4 +60,4 @@ function lockedBy(done,d,p,t,doneAt){
   for(let q=0;q<NAMES.length;q++) if(q!==p&&carried(done,d,q,doneAt).some(c=>c.t===t&&!c.on)) who.push(q);
   return who;
 }
-if(typeof module!=="undefined")module.exports={NAMES,DEFHUE,HUES,TASKS,ORDER,FREQ,DEADLINE,DEFAULT_DEADLINE,CYCLE,DAYS,SHORT,MONTHS,REF,iso,addDays,dow,monday,dayN,fmt,assign,sumPts,key,CARRY_FROM,carried,lockedBy};
+if(typeof module!=="undefined")module.exports={NAMES,DEFHUE,HUES,TASKS,ORDER,FREQ,DEADLINE,DEFAULT_DEADLINE,CYCLE,DAYS,SHORT,MONTHS,REF,iso,addDays,dow,monday,dayN,fmt,assign,sumPts,key,CARRY_FROM,carried,lockedBy,INFO};

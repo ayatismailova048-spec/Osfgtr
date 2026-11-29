@@ -70,6 +70,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 .task span.t{flex:1;min-width:0}
 .task .b{font-variant-numeric:tabular-nums;font-size:12px;font-weight:600;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:1px 6px;flex:none}
 .task.done span.t{text-decoration:line-through;color:var(--muted)}
+.info{width:20px;height:20px;border-radius:50%;border:1px solid var(--muted);background:var(--bg);color:var(--muted);font:600 12px var(--body);margin-left:8px;vertical-align:middle;padding:0;line-height:1}
+.infobox{margin:0 6px 8px 36px;padding:8px 10px;border-radius:8px;background:var(--accent-soft);font-size:13px}
 .carry{font-size:12px;font-weight:600;color:var(--muted);margin:10px 6px 2px;text-transform:uppercase;letter-spacing:.04em}
 .from{font-size:12px;color:var(--muted);margin-left:6px}
 .card.mine{border:2px solid hsl(var(--h) 62% var(--pl))}
@@ -124,7 +126,7 @@ tr.now td.day{box-shadow:inset 3px 0 0 var(--accent)}
 <script src="/schedule.js"></script>
 <script>
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let me=null, vapid="", doneAt={}, done=new Set(), colors={}, notes=[], notifyOn={}, note="", pending=false, pushMsg="", pushOn=false, loaded=false;
+let infoOpen=new Set(), me=null, vapid="", doneAt={}, done=new Set(), colors={}, notes=[], notifyOn={}, note="", pending=false, pushMsg="", pushOn=false, loaded=false;
 let view="today", cur=new Date(); cur=new Date(cur.getFullYear(),cur.getMonth(),cur.getDate());
 const today=new Date(cur);
 try{const v=localStorage.getItem("view"); if(["today","week","rules"].includes(v)) view=v}catch(e){}
@@ -173,7 +175,7 @@ function taskRows(d,p){
     const on=x.on;
     const locked=!on&&x.lock&&x.lock.length>0&&!parent();
     const tag=locked?`<span class="from">ждёт: сначала ${x.lock.map(q=>NAMES[q]).join(", ")} делает пропущенное</span>`:x.from?`<span class="from">с ${x.from.getDate()} ${MONTHS[x.from.getMonth()]}</span>`:(!on&&overdue(d,x.t)?'<span class="late">просрочено</span>':"");
-    return `<label class="task${on?" done":""}${ok&&!locked?"":" locked"}"><input type="checkbox" data-k="${x.k}" data-p="${p}" ${on?"checked":""} ${ok&&!locked?"":"disabled"}><span class="t">${TASKS[x.t][0]}${tag}</span><span class="b">${TASKS[x.t][1]}</span></label>`;
+    return `<label class="task${on?" done":""}${ok&&!locked?"":" locked"}"><input type="checkbox" data-k="${x.k}" data-p="${p}" ${on?"checked":""} ${ok&&!locked?"":"disabled"}><span class="t">${TASKS[x.t][0]}${INFO[x.t]?`<button type="button" class="info" data-info="${x.k}" aria-label="Справка" aria-expanded="${infoOpen.has(x.k)}">i</button>`:""}${tag}</span><span class="b">${TASKS[x.t][1]}</span></label>${INFO[x.t]&&infoOpen.has(x.k)?`<div class="infobox">${INFO[x.t]}</div>`:""}`;
   };
   return it.own.map(row).join("")+(it.car.length?`<div class="carry">Перенесено с прошлых дней</div>`+it.car.map(row).join(""):"");
 }
@@ -282,6 +284,7 @@ async function enablePush(){
   pushOn=true;pushMsg="Уведомления включены на этом устройстве.";
 }
 document.addEventListener("click",async e=>{
+  const inf=e.target.closest("[data-info]"); if(inf){e.preventDefault();const k=inf.dataset.info;infoOpen.has(k)?infoOpen.delete(k):infoOpen.add(k);render();return}
   const wb=e.target.closest("[data-who]"); if(wb){setMe(wb.dataset.who);boot();return}
   if(e.target.closest("[data-switch]")){setMe("");done=new Set();notes=[];render();return}
   const t=e.target.closest(".tab"); if(t){view=t.dataset.v;try{localStorage.setItem("view",view)}catch(x){}render();return}
