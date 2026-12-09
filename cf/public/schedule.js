@@ -64,6 +64,12 @@ function lockedBy(done,now,o,t){
     assign(x).forEach((l,q)=>{if(l.includes(t)&&!done.has(key(x,q,t)))who.push(q)});
     if(who.length)return who;
   }
+  // посуда после обеда ждёт посуду до обеда того же дня
+  if(t==="dishPM"){
+    const who=[];
+    assign(o).forEach((l,q)=>{if(l.includes("dishAM")&&!done.has(key(o,q,"dishAM")))who.push(q)});
+    if(who.length)return who;
+  }
   return [];
 }
 if(typeof module!=="undefined")module.exports={NAMES,DEFHUE,HUES,TASKS,ORDER,FREQ,DEADLINE,DEFAULT_DEADLINE,CYCLE,DAYS,SHORT,MONTHS,REF,iso,addDays,dow,monday,dayN,fmt,assign,sumPts,key,CARRY_FROM,carried,lockedBy,INFO};
