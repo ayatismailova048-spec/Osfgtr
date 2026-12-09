@@ -43,7 +43,7 @@ const key=(d,p,t)=>iso(d)+"_"+p+"_"+t;
 const CARRY_FROM=new Date(2026,10,26);
 function carried(done,d,p,doneAt){
   const out=[], ds=iso(d);
-  for(let k=7;k>=1;k--){
+  for(let k=1;k<=7;k++){
     const o=addDays(d,-k); if(o<CARRY_FROM)continue;
     for(const t of assign(o)[p]){
       const kk=key(o,p,t); let show,on;
