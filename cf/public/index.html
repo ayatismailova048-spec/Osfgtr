@@ -164,8 +164,8 @@ function overdue(d,t){
 // дела человека на день: свои и перенесённые с прошлых дней (только на сегодня)
 function itemsFor(d,p){
   const isT=iso(d)===iso(today), ds=iso(d);
-  const own=assign(d)[p].map(t=>{const k=key(d,p,t);return {t,k,on:isDone(k),lock:isT?lockedBy(done,d,p,t,doneAt):[]}});
-  const car=carried(done,d,p,doneAt).map(c=>({t:c.t,k:c.key,from:c.o,on:c.on}));
+  const own=assign(d)[p].map(t=>{const k=key(d,p,t);return {t,k,on:isDone(k),lock:lockedBy(done,today,d,t)}});
+  const car=carried(done,d,p,doneAt).map(c=>({t:c.t,k:c.key,from:c.o,on:c.on,lock:lockedBy(done,today,c.o,c.t)}));
   return {own,car};
 }
 const pts=l=>l.reduce((s,x)=>s+TASKS[x.t][1],0);
@@ -174,7 +174,7 @@ function taskRows(d,p){
   const row=x=>{
     const on=x.on;
     const locked=!on&&x.lock&&x.lock.length>0&&!parent();
-    const tag=locked?`<span class="from">ждёт: сначала ${x.lock.map(q=>NAMES[q]).join(", ")} делает пропущенное</span>`:x.from?`<span class="from">с ${x.from.getDate()} ${MONTHS[x.from.getMonth()]}</span>`:(!on&&overdue(d,x.t)?'<span class="late">просрочено</span>':"");
+    const tag=locked?`<span class="from">ждёт: сначала ${x.lock.includes(p)&&x.lock.length===1?"вы делаете своё пропущенное":x.lock.filter(q=>q!==p).map(q=>NAMES[q]).join(", ")+" делает пропущенное"}</span>`:x.from?`<span class="from">с ${x.from.getDate()} ${MONTHS[x.from.getMonth()]}</span>`:(!on&&overdue(d,x.t)?'<span class="late">просрочено</span>':"");
     return `<label class="task${on?" done":""}${ok&&!locked?"":" locked"}"><input type="checkbox" data-k="${x.k}" data-p="${p}" ${on?"checked":""} ${ok&&!locked?"":"disabled"}><span class="t">${TASKS[x.t][0]}${INFO[x.t]?`<button type="button" class="info" data-info="${x.k}" aria-label="Справка" aria-expanded="${infoOpen.has(x.k)}">i</button>`:""}${tag}</span><span class="b">${TASKS[x.t][1]}</span></label>${INFO[x.t]&&infoOpen.has(x.k)?`<div class="infobox">${INFO[x.t]}</div>`:""}`;
   };
   return it.own.map(row).join("")+(it.car.length?`<div class="carry">Перенесено с прошлых дней</div>`+it.car.map(row).join(""):"");

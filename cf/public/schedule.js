@@ -54,10 +54,16 @@ function carried(done,d,p,doneAt){
   }
   return out;
 }
-// Своё дело на сегодня закрыто, пока другой человек не сделает такое же пропущенное дело
-function lockedBy(done,d,p,t,doneAt){
-  const who=[];
-  for(let q=0;q<NAMES.length;q++) if(q!==p&&carried(done,d,q,doneAt).some(c=>c.t===t&&!c.on)) who.push(q);
-  return who;
+// Очередь по типу дела: пока не сделано такое же дело за более раннюю дату, никто не может отметить более позднее.
+// Возвращает людей, у кого висит самое раннее несделанное такое дело (может включать самого p).
+function lockedBy(done,now,o,t){
+  if(o>now)return [];
+  const from=addDays(now,-7), start=from<CARRY_FROM?CARRY_FROM:from;
+  for(let x=start;x<o;x=addDays(x,1)){
+    const who=[];
+    assign(x).forEach((l,q)=>{if(l.includes(t)&&!done.has(key(x,q,t)))who.push(q)});
+    if(who.length)return who;
+  }
+  return [];
 }
 if(typeof module!=="undefined")module.exports={NAMES,DEFHUE,HUES,TASKS,ORDER,FREQ,DEADLINE,DEFAULT_DEADLINE,CYCLE,DAYS,SHORT,MONTHS,REF,iso,addDays,dow,monday,dayN,fmt,assign,sumPts,key,CARRY_FROM,carried,lockedBy,INFO};
