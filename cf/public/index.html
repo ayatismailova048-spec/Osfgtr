@@ -66,6 +66,14 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 .task{display:flex;gap:10px;align-items:flex-start;padding:9px 6px;border-radius:8px;cursor:pointer;min-height:44px}
 .task:hover{background:var(--bg)}
 .task input{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:var(--accent)}
+.ov{background:var(--accent-soft);border-radius:10px;padding:10px 12px;margin-bottom:14px}
+.ov p{margin:4px 0}
+.ttl{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);margin-bottom:8px}
+.ttl .ic{font-size:26px;line-height:1}
+.ttl b{display:block;font:700 15px/1.3 var(--display)}
+.ttl small{color:var(--muted);font-size:13px}
+.nbtn[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+.seg{display:inline-flex;gap:6px;margin-right:6px}
 .task.locked{cursor:default}.task.locked:hover{background:none}
 .task.can{background:hsl(var(--h) 62% var(--pl) / .2);box-shadow:inset 3px 0 0 hsl(var(--h) 62% var(--pl))}.task.can:hover{background:hsl(var(--h) 62% var(--pl) / .28)}
 .task span.t{flex:1;min-width:0}
@@ -117,6 +125,7 @@ tr.now td.day{box-shadow:inset 3px 0 0 var(--accent)}
 <nav class="tabs" role="tablist" aria-label="Разделы">
   <button class="tab" role="tab" id="tab-today" aria-selected="true" data-v="today">Сегодня</button>
   <button class="tab" role="tab" id="tab-week" aria-selected="false" data-v="week">Неделя</button>
+  <button class="tab" role="tab" id="tab-sum" aria-selected="false" data-v="sum">Итоги</button>
   <button class="tab" role="tab" id="tab-rules" aria-selected="false" data-v="rules">Задания и баллы</button>
 </nav>
 <main id="view"></main>
@@ -128,9 +137,9 @@ tr.now td.day{box-shadow:inset 3px 0 0 var(--accent)}
 <script>
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let infoOpen=new Set(), me=null, vapid="", doneAt={}, done=new Set(), colors={}, notes=[], notifyOn={}, note="", pending=false, pushMsg="", pushOn=false, loaded=false;
-let view="today", cur=new Date(); cur=new Date(cur.getFullYear(),cur.getMonth(),cur.getDate());
+let sumMode="week", sumRef=new Date(), view="today", cur=new Date(); cur=new Date(cur.getFullYear(),cur.getMonth(),cur.getDate());
 const today=new Date(cur);
-try{const v=localStorage.getItem("view"); if(["today","week","rules"].includes(v)) view=v}catch(e){}
+try{const v=localStorage.getItem("view"); if(["today","week","sum","rules"].includes(v)) view=v}catch(e){}
 const IDS=["k0","k1","k2","k3","parent"];
 function setMe(id){
   try{localStorage.setItem("who",id||"")}catch(e){}
@@ -217,9 +226,20 @@ function childBanners(){
   }
   return h;
 }
+function overseerBox(){
+  const ov=overseer(today);
+  const nm=`<b class="pc" style="--h:${hueOf(ov)}">${NAMES[ov]}</b>`;
+  const mine=me&&!parent()&&me.person===ov;
+  if(!mine)return `<div class="ov"><p>Надзиратель этой недели: ${nm}. Следит, чтобы все делали свои дела.</p></div>`;
+  const rows=NAMES.map((_,q)=>q).filter(q=>q!==ov).map(q=>{
+    const it=itemsFor(today,q), can=it.own.concat(it.car).filter(x=>!x.on&&!x.lock.length);
+    return can.length?`<p><b class="pc" style="--h:${hueOf(q)}">${NAMES[q]}</b> может сделать, но ещё не сделал(а): ${can.map(x=>TASKS[x.t][0]).join(", ")}.</p>`:"";
+  }).join("");
+  return `<div class="ov"><p><b>Вы надзиратель этой недели.</b> Следите, чтобы все делали свои дела, и напоминайте сообщением в карточке человека.</p>${rows||"<p>Сейчас всё, что можно было сделать, сделано. Молодцы.</p>"}<p class="status">Вечером в 18:00 и 20:00 вам придёт напоминание, если что-то не сделано.</p></div>`;
+}
 function renderToday(){
   const isT=iso(cur)===iso(today);
-  let h=childBanners();
+  let h=childBanners()+overseerBox();
   if(parent())h+=parentSummary();
   h+=`<div class="bar"><button class="nbtn" data-nav="-1" aria-label="Предыдущий день">←</button>
    <h2>${DAYS[dow(cur)]}, ${fmt(cur)}${isT?'<span class="today-pill">сегодня</span>':''}</h2>
@@ -258,6 +278,28 @@ function renderWeek(){
   }
   return h+`</tbody></table></div><p class="note">Число рядом с заданием показывает баллы. Каждый человек получает ровно 6 баллов в день. Каждый день наборы заданий сдвигаются на одного человека, и через 4 дня каждый успевает сделать всё по разу. Мытьё раковин и туалета, бельё, холодильник и пылесос идут раз в 4 дня.</p>`;
 }
+function periodOf(){
+  if(sumMode==="week"){const a=monday(sumRef);return [a,addDays(a,6)]}
+  return [new Date(sumRef.getFullYear(),sumRef.getMonth(),1),new Date(sumRef.getFullYear(),sumRef.getMonth()+1,0)];
+}
+function renderSum(){
+  const [a,b]=periodOf(), A=awards(done,doneAt,a,b,today), live=b>=today;
+  const label=sumMode==="week"?`Неделя ${fmt(a)} – ${fmt(b)}`:`${["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"][a.getMonth()]} ${a.getFullYear()}`;
+  const nm=p=>`<b class="pc" style="--h:${hueOf(p)}">${NAMES[p]}</b>`;
+  let h=`<div class="bar"><span class="seg"><button class="nbtn" data-sm="week" aria-pressed="${sumMode==="week"}">Неделя</button><button class="nbtn" data-sm="month" aria-pressed="${sumMode==="month"}">Месяц</button></span>
+   <button class="nbtn" data-sp="-1" aria-label="Назад">←</button><h2>${label}</h2><button class="nbtn" data-sp="1" aria-label="Вперёд">→</button><button class="nbtn" data-sp="0">Сейчас</button></div>`;
+  if(live)h+=`<p class="status">Период ещё идёт, считаются только закрытые дни. Итоги предварительные.</p>`;
+  h+=A.titles.length?A.titles.map(t=>`<div class="ttl"><span class="ic">${t.icon}</span><span><b>${t.title}: ${t.people.map(nm).join(", ")}</b><small>${t.detail}</small></span></div>`).join(""):`<p class="note">За этот период звания пока не выданы: данных мало.</p>`;
+  h+=`<div class="scroll"><table><thead><tr><th>Кто</th><th>Сделано</th><th>Вовремя</th><th>Пропущено</th></tr></thead><tbody>`+
+    A.st.map((x,p)=>`<tr><td>${nm(p)}</td><td class="n">${x.ok+x.late} из ${x.tot}</td><td class="n">${x.tot?Math.round(x.ok/x.tot*100)+"%":"—"}</td><td class="n">${x.late+x.open}</td></tr>`).join("")+`</tbody></table></div>`;
+  const ws=[];
+  for(let m=monday(a<CARRY_FROM?CARRY_FROM:a);m<=b&&m<today;m=addDays(m,7)){
+    const st=stats(done,doneAt,m<a?a:m,addDays(m,6)>b?b:addDays(m,6),today), tot=st.reduce((s,x)=>s+x.tot,0), ms=st.reduce((s,x)=>s+x.late+x.open,0);
+    if(tot)ws.push(`<tr><td>${fmt(m)}</td><td>${nm(overseer(m))}</td><td class="n">${Math.round(ms/tot*100)}%</td></tr>`);
+  }
+  if(ws.length)h+=`<h3 style="margin:16px 0 6px">Надзиратели</h3><div class="scroll"><table><thead><tr><th>Неделя с</th><th>Надзиратель</th><th>Доля пропусков</th></tr></thead><tbody>${ws.join("")}</tbody></table></div><p class="note">Чем меньше пропусков за неделю, тем лучше работал надзиратель.</p>`;
+  return h+`<p class="note">«Вовремя» значит, что дело отмечено в тот же день, на который оно назначено. Награды и наказаний нет, только звания.</p>`;
+}
 function renderRules(){
   const rows=ORDER.map(t=>`<tr><td>${TASKS[t][0]}</td><td class="n">${TASKS[t][1]}</td><td>${FREQ[t][0]}</td><td>${FREQ[t][1]}</td></tr>`).join("");
   const tot=CYCLE.flat().reduce((s,g)=>s+sumPts(g),0);
@@ -271,7 +313,7 @@ function render(){
   document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected",b.dataset.v===view));
   if(!me){document.getElementById("role").innerHTML="";el.innerHTML=`<div class="panel"><h3>Как вас зовут?</h3><div class="row">${NAMES.map((n,i)=>`<button class="btn main" data-who="k${i}">${n}</button>`).join("")}<button class="btn" data-who="parent">Я родитель</button></div></div>`;return}
   renderRole();
-  el.innerHTML=view==="today"?renderToday():view==="week"?renderWeek():renderRules();
+  el.innerHTML=view==="today"?renderToday():view==="week"?renderWeek():view==="sum"?renderSum():renderRules();
 }
 document.addEventListener("focusout",()=>{if(pending)setTimeout(render,0)});
 
@@ -293,6 +335,8 @@ document.addEventListener("click",async e=>{
   if(e.target.closest("[data-switch]")){setMe("");done=new Set();notes=[];render();return}
   const t=e.target.closest(".tab"); if(t){view=t.dataset.v;try{localStorage.setItem("view",view)}catch(x){}render();return}
   const n=e.target.closest("[data-nav]"); if(n){const v=+n.dataset.nav;cur=v===0?new Date(today):addDays(cur,v);render();return}
+  const sm=e.target.closest("[data-sm]"); if(sm){sumMode=sm.dataset.sm;sumRef=new Date(today);render();return}
+  const sp=e.target.closest("[data-sp]"); if(sp){const v=+sp.dataset.sp;if(v===0)sumRef=new Date(today);else if(sumMode==="week")sumRef=addDays(sumRef,7*v);else sumRef=new Date(sumRef.getFullYear(),sumRef.getMonth()+v,1);render();return}
   const w=e.target.closest("[data-wk]"); if(w){const v=+w.dataset.wk;cur=v===0?new Date(today):addDays(cur,7*v);render();return}
   const hu=e.target.closest("[data-hue]"); if(hu&&me&&!parent()){colors[me.person]=+hu.dataset.hue;render();api("/api/color",{hue:+hu.dataset.hue}).catch(()=>refresh());return}
   const s=e.target.closest("[data-seen]"); if(s){notes=notes.filter(x=>x.id!==s.dataset.seen);render();api("/api/notes/"+encodeURIComponent(s.dataset.seen)+"/seen",{}).catch(()=>{});return}

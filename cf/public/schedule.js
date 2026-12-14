@@ -72,4 +72,52 @@ function lockedBy(done,now,o,t){
   }
   return [];
 }
-if(typeof module!=="undefined")module.exports={NAMES,DEFHUE,HUES,TASKS,ORDER,FREQ,DEADLINE,DEFAULT_DEADLINE,CYCLE,DAYS,SHORT,MONTHS,REF,iso,addDays,dow,monday,dayN,fmt,assign,sumPts,key,CARRY_FROM,carried,lockedBy,INFO};
+
+// Надзиратель недели: каждую неделю следующий по кругу
+function overseer(d){const w=Math.round((monday(d)-monday(REF))/6048e5);return ((w%4)+4)%4}
+// Итоги за период [from,to]; считаются только закрытые дни (раньше today)
+function stats(done,doneAt,from,to,today){
+  const st=NAMES.map(()=>({tot:0,ok:0,late:0,open:0,cnt:0,miss:0}));
+  const start=from<CARRY_FROM?CARRY_FROM:from;
+  for(let x=start;x<=to&&x<today;x=addDays(x,1)) assign(x).forEach((l,p)=>l.forEach(t=>{
+    const k=key(x,p,t),w=TASKS[t][1],q=st[p],dd=doneAt[k];
+    q.tot+=w;q.cnt++;
+    if(!dd&&!done.has(k)){q.open+=w;q.miss++}
+    else if(!dd||dd<=iso(x))q.ok+=w;
+    else{q.late+=w;q.miss++}
+  }));
+  return st;
+}
+function overseerStats(done,doneAt,from,to,today){
+  const start=from<CARRY_FROM?CARRY_FROM:from, res=NAMES.map(()=>({tot:0,miss:0,weeks:0}));
+  for(let m=monday(start);m<=to&&m<today;m=addDays(m,7)){
+    const a=m<start?start:m, e=addDays(m,6), b=e>to?to:e;
+    const w=stats(done,doneAt,a,b,today);
+    const tot=w.reduce((s,x)=>s+x.tot,0), miss=w.reduce((s,x)=>s+x.late+x.open,0);
+    if(!tot)continue;
+    const o=res[overseer(m)]; o.tot+=tot;o.miss+=miss;o.weeks++;
+  }
+  return res;
+}
+// Звания за период. people — индексы победителей. Если звание получили все четверо, его не выдаём.
+function awards(done,doneAt,from,to,today){
+  const st=stats(done,doneAt,from,to,today), ov=overseerStats(done,doneAt,from,to,today), out=[];
+  const pick=(vals,max,cond)=>{
+    const idx=vals.map((v,i)=>[v,i]).filter(([v])=>v!==null&&cond(v));
+    if(!idx.length)return [];
+    const best=(max?Math.max:Math.min)(...idx.map(x=>x[0]));
+    return idx.filter(x=>x[0]===best).map(x=>x[1]);
+  };
+  const add=(icon,title,people,detail,allowAll)=>{if(people.length&&(allowAll||people.length<NAMES.length))out.push({icon,title,people,detail})};
+  const done_=st.map(x=>x.ok+x.late);
+  let w=pick(done_,true,v=>v>0); add("🏆","Главный трудяга",w,w.length?done_[w[0]]+" баллов сделано":"");
+  const rate=st.map(x=>x.tot?x.ok/x.tot:null);
+  w=pick(rate,true,v=>v>0); add("⚡","Самый оперативный",w,w.length?Math.round(rate[w[0]]*100)+"% дел сделано вовремя":"");
+  const miss=st.map(x=>x.late+x.open);
+  w=pick(miss,true,v=>v>0); add("🐌","Король пропусков",w,w.length?miss[w[0]]+" баллов не сделано вовремя":"");
+  w=NAMES.map((_,i)=>i).filter(i=>st[i].tot>0&&miss[i]===0); add("💎","Безупречные",w,"ни одного пропуска",true);
+  const orate=ov.map(x=>x.tot?x.miss/x.tot:null);
+  w=pick(orate,false,v=>v!==null); add("🕵️","Лучший надзиратель",w,w.length?"в его недели пропущено "+Math.round(orate[w[0]]*100)+"% дел":"",true);
+  return {st,ov,orate,titles:out};
+}
+if(typeof module!=="undefined")module.exports={NAMES,DEFHUE,HUES,TASKS,ORDER,FREQ,DEADLINE,DEFAULT_DEADLINE,CYCLE,DAYS,SHORT,MONTHS,REF,iso,addDays,dow,monday,dayN,fmt,assign,sumPts,key,CARRY_FROM,carried,lockedBy,INFO,overseer,stats,overseerStats,awards};

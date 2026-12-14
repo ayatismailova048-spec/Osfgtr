@@ -68,9 +68,9 @@ export class Family extends DurableObject {
     return ok;
   }
 
-  doneMap(d) {
+  doneMap(d, back = 8) {
     const done = new Set(), doneAt = {};
-    for (const r of this.q("SELECT key,at FROM done WHERE key >= ?", S.iso(S.addDays(d, -8)))) { done.add(r.key); doneAt[r.key] = dateOf(r.at); }
+    for (const r of this.q("SELECT key,at FROM done WHERE key >= ?", S.iso(S.addDays(d, -back)))) { done.add(r.key); doneAt[r.key] = dateOf(r.at); }
     return { done, doneAt };
   }
   // дела на сегодня: свои и перенесённые с прошлых дней
@@ -87,24 +87,43 @@ export class Family extends DurableObject {
   }
   hueOf(p) { const r = this.q("SELECT hue FROM colors WHERE person=?", p)[0]; return r ? r.hue : S.DEFHUE[p]; }
 
+  async pushOverseer(d, status, tag) {
+    const ov = S.overseer(d);
+    const lines = status.filter(s => s.p !== ov && s.can.length).map(s => `${S.NAMES[s.p]}: ${leftText(s.can)}`);
+    if (lines.length) await this.pushTo("k" + ov, { title: "Вы надзиратель: дела не сделаны", body: lines.join("\n"), tag: tag + "ov" });
+  }
+
   // вызывается по расписанию каждые 5 минут
   async tick() {
     const n = nowParts(), d = todayDate(), ds = S.iso(d);
     let status = null;
-    for (const [slot, from, to] of [["am", 9, 12], ["r13", 13, 15], ["r18", 18, 20], ["r20", 20, 22], ["digest", 21, 24]]) {
+    for (const [slot, from, to] of [["wk", 9, 12], ["mo", 9, 12], ["am", 9, 12], ["r13", 13, 15], ["r18", 18, 20], ["r20", 20, 22], ["digest", 21, 24]]) {
       if (n.h < from || n.h >= to) continue;
+      if (slot === "wk" && S.dow(d) !== 0) continue;
+      if (slot === "mo" && d.getDate() !== 1) continue;
       if (this.q("SELECT 1 FROM sent WHERE k=?", ds + "_" + slot).length) continue;
       this.q("INSERT INTO sent (k) VALUES (?)", ds + "_" + slot);
       status = status || this.dayStatus(d);
-      if (slot === "am") {
+      if (slot === "wk" || slot === "mo") {
+        const a = slot === "wk" ? S.addDays(d, -7) : new Date(d.getFullYear(), d.getMonth() - 1, 1), b = S.addDays(d, -1);
+        const { done, doneAt } = this.doneMap(d, 40);
+        const aw = S.awards(done, doneAt, a, b, d);
+        if (aw.titles.length) {
+          const body = aw.titles.map(t => `${t.icon} ${t.title}: ${t.people.map(i => S.NAMES[i]).join(", ")} (${t.detail})`).join("\n");
+          const title = slot === "wk" ? "Итоги недели" : "Итоги месяца";
+          for (const w of ["k0", "k1", "k2", "k3", "parent"]) await this.pushTo(w, { title, body, tag: slot });
+        }
+      } else if (slot === "am") {
         const lines = status.map(s => `${S.NAMES[s.p]}: ${s.can.length ? leftText(s.can) : "сейчас делать нечего"}.`);
         await this.pushTo("parent", { title: "Дела на сегодня, " + S.fmt(d), body: lines.join("\n"), tag: "am" });
       } else if (slot === "r13") {
         for (const s of status) if (s.can.includes("dishAM")) await this.pushTo("k" + s.p, { title: "Посуда до обеда", body: "Мытьё посуды до обеда ещё не отмечено.", tag: "r13" });
       } else if (slot === "r18") {
         for (const s of status) if (s.can.length) await this.pushTo("k" + s.p, { title: "Осталось сделать", body: leftText(s.can), tag: "r18" });
+        await this.pushOverseer(d, status, "r18");
       } else if (slot === "r20") {
         for (const s of status) if (s.can.length) await this.pushTo("k" + s.p, { title: "Уже поздно, а дела не сделаны", body: leftText(s.can), tag: "r20" });
+        await this.pushOverseer(d, status, "r20");
       } else {
         const lines = status.map(s => {
           const name = S.NAMES[s.p];
@@ -126,7 +145,7 @@ export class Family extends DurableObject {
     const body = m === "POST" ? await request.json().catch(() => ({})) : {};
 
     if (path === "/api/state" && m === "GET") {
-      const from = S.iso(S.addDays(todayDate(), -45));
+      const from = S.iso(S.addDays(todayDate(), -75));
       const have = Object.fromEntries(this.q("SELECT who, COUNT(*) c FROM subs GROUP BY who").map(r => [r.who, r.c > 0]));
       const notes = parent ? this.q("SELECT id,to_p,text,at,from_w FROM notes ORDER BY at DESC LIMIT 40")
                            : this.q("SELECT id,to_p,text,at,from_w FROM notes WHERE to_p=? AND seen=0 ORDER BY at", person);
