@@ -33,7 +33,8 @@ export class Family extends DurableObject {
       "CREATE TABLE IF NOT EXISTS notes (id TEXT PRIMARY KEY, to_p INTEGER, text TEXT, at INTEGER, seen INTEGER DEFAULT 0)",
       "CREATE TABLE IF NOT EXISTS subs (endpoint TEXT PRIMARY KEY, who TEXT, p256dh TEXT, auth TEXT)",
       "CREATE TABLE IF NOT EXISTS sent (k TEXT PRIMARY KEY)",
-      "CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)"
+      "CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)",
+      "CREATE TABLE IF NOT EXISTS info (task TEXT PRIMARY KEY, text TEXT, by TEXT, at INTEGER)"
     ]) this.sql.exec(q);
     try { this.sql.exec("ALTER TABLE notes ADD COLUMN from_w TEXT"); } catch (e) { /* колонка уже есть */ }
   }
@@ -153,6 +154,7 @@ export class Family extends DurableObject {
         done: this.q("SELECT key,at FROM done WHERE key >= ?", from).map(r => r.key),
         doneAt: Object.fromEntries(this.q("SELECT key,at FROM done WHERE key >= ?", from).map(r => [r.key, dateOf(r.at)])),
         colors: Object.fromEntries(this.q("SELECT person,hue FROM colors").map(r => [r.person, r.hue])),
+        info: Object.fromEntries(this.q("SELECT task,text,by FROM info").map(r => [r.task, { text: r.text, by: r.by }])),
         notes: notes.map(r => ({ id: r.id, to: r.to_p, text: r.text, at: r.at, from: r.from_w || "parent" })),
         notifyOn: parent ? Object.fromEntries([0, 1, 2, 3].map(i => [i, !!have["k" + i]])) : undefined,
         subscribed: !!have[who],
@@ -180,6 +182,13 @@ export class Family extends DurableObject {
       if (!S.HUES.includes(hue)) return json({ error: "bad_hue" }, 400);
       if ([0, 1, 2, 3].some(i => i !== person && this.hueOf(i) === hue)) return json({ error: "taken" }, 409);
       this.q("INSERT OR REPLACE INTO colors (person,hue) VALUES (?,?)", person, hue);
+      return json({ ok: true });
+    }
+    if (path === "/api/info" && m === "POST") {
+      const t = String(body.task || ""), text = String(body.text || "").trim().slice(0, 500);
+      if (!S.TASKS[t]) return json({ error: "bad_task" }, 400);
+      if (text) this.q("INSERT OR REPLACE INTO info (task,text,by,at) VALUES (?,?,?,?)", t, text, who, Date.now());
+      else this.q("DELETE FROM info WHERE task=?", t);
       return json({ ok: true });
     }
     if (path === "/api/notes" && m === "POST") {
