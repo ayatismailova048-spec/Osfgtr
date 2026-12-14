@@ -79,8 +79,10 @@ export class Family extends DurableObject {
     return S.assign(d).map((list, p) => {
       const car = S.carried(done, d, p, doneAt);
       const total = S.sumPts(list) + S.sumPts(car.map(c => c.t));
-      const left = list.filter(t => !done.has(S.key(d, p, t))).concat(car.filter(c => !c.on).map(c => c.t));
-      return { p, total, got: total - S.sumPts(left), left };
+      const items = list.filter(t => !done.has(S.key(d, p, t))).map(t => ({ t, o: d })).concat(car.filter(c => !c.on).map(c => ({ t: c.t, o: c.o })));
+      const left = items.map(x => x.t);
+      const can = items.filter(x => !S.lockedBy(done, d, x.o, x.t).length).map(x => x.t);
+      return { p, total, got: total - S.sumPts(left), left, can };
     });
   }
   hueOf(p) { const r = this.q("SELECT hue FROM colors WHERE person=?", p)[0]; return r ? r.hue : S.DEFHUE[p]; }
@@ -97,9 +99,9 @@ export class Family extends DurableObject {
       if (slot === "r13") {
         for (const s of status) if (s.left.includes("dishAM")) await this.pushTo("k" + s.p, { title: "Посуда до обеда", body: "Мытьё посуды до обеда ещё не отмечено.", tag: "r13" });
       } else if (slot === "r18") {
-        for (const s of status) if (s.left.length) await this.pushTo("k" + s.p, { title: "Осталось сделать", body: leftText(s.left), tag: "r18" });
+        for (const s of status) if (s.can.length) await this.pushTo("k" + s.p, { title: "Осталось сделать", body: leftText(s.can), tag: "r18" });
       } else if (slot === "r20") {
-        for (const s of status) if (s.left.length) await this.pushTo("k" + s.p, { title: "Уже поздно, а дела не сделаны", body: leftText(s.left), tag: "r20" });
+        for (const s of status) if (s.can.length) await this.pushTo("k" + s.p, { title: "Уже поздно, а дела не сделаны", body: leftText(s.can), tag: "r20" });
       } else {
         const lines = status.map(s => {
           const name = S.NAMES[s.p];
