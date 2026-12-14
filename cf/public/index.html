@@ -297,7 +297,7 @@ function renderSum(){
     const st=stats(done,doneAt,m<a?a:m,addDays(m,6)>b?b:addDays(m,6),today), tot=st.reduce((s,x)=>s+x.tot,0), ms=st.reduce((s,x)=>s+x.late+x.open,0);
     if(tot)ws.push(`<tr><td>${fmt(m)}</td><td>${nm(overseer(m))}</td><td class="n">${Math.round(ms/tot*100)}%</td></tr>`);
   }
-  if(ws.length)h+=`<h3 style="margin:16px 0 6px">Надзиратели</h3><div class="scroll"><table><thead><tr><th>Неделя с</th><th>Надзиратель</th><th>Доля пропусков</th></tr></thead><tbody>${ws.join("")}</tbody></table></div><p class="note">Чем меньше пропусков за неделю, тем лучше работал надзиратель.</p>`;
+  if(ws.length>1)h+=`<h3 style="margin:16px 0 6px">Надзиратели</h3><div class="scroll"><table><thead><tr><th>Неделя с</th><th>Надзиратель</th><th>Доля пропусков</th></tr></thead><tbody>${ws.join("")}</tbody></table></div><p class="note">Чем меньше пропусков за неделю, тем лучше работал надзиратель.</p>`;
   return h+`<p class="note">«Вовремя» значит, что дело отмечено в тот же день, на который оно назначено. Награды и наказаний нет, только звания.</p>`;
 }
 function renderRules(){

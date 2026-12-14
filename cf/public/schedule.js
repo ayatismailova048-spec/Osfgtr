@@ -138,7 +138,7 @@ function awards(done,doneAt,from,to,today){
   const lowDone=st.map((x,i)=>x.tot?doneP[i]:null);
   w=pick(lowDone,false,v=>true); if(w.length&&doneP[w[0]]<Math.max(...doneP)) add("🛋️","Диванный эксперт",w,bl(doneP[w[0]])+" сделано, меньше всех","couch");
   const orate=ov.map(x=>x.tot?x.miss/x.tot:null), have=orate.filter(v=>v!==null).length;
-  w=pick(orate,false,v=>true); add("🕵️","Лучший надзиратель",w,w.length?"в недели этого надзирателя пропущено "+Math.round(orate[w[0]]*100)+"% дел":"","bestov",true);
+  w=have>1?pick(orate,false,v=>true):[]; add("🕵️","Лучший надзиратель",w,w.length?"в недели этого надзирателя пропущено "+Math.round(orate[w[0]]*100)+"% дел":"","bestov",true);
   if(have>1){const bw=w; w=pick(orate,true,v=>true).filter(i=>!bw.includes(i)); add("🤡","Худший надзиратель",w,w.length?"в недели этого надзирателя пропущено "+Math.round(orate[w[0]]*100)+"% дел":"","worstov")}
   w=pick(miss,true,v=>v>0); add("💩","Худший из худших",w,w.length?bl(miss[w[0]])+" не сделано вовремя":"","worst");
   return {st,ov,orate,titles:out};
