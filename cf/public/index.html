@@ -191,6 +191,11 @@ function infoBox(t){
   if(infoEdit===t)return `<form class="infobox" data-info-form="${t}"><textarea id="info-${t}" maxlength="500" rows="4" placeholder="Что важно знать об этом деле?">${esc(text)}</textarea><div class="row" style="margin-top:6px"><button class="btn main" type="submit">Сохранить</button><button class="btn" type="button" data-info-cancel="1">Отмена</button></div></form>`;
   return `<div class="infobox">${text?esc(text):"<i>Пока ничего не написано.</i>"}${by?`<div class="status" style="margin:6px 0 0">Написал(а): ${esc(by)}</div>`:""}<div class="row" style="margin-top:6px"><button class="btn" type="button" data-info-edit="${t}">${text?"Изменить":"Добавить справку"}</button></div></div>`;
 }
+function infoCell(t){
+  if(infoEdit===t)return infoBox(t);
+  const c=infoMap[t], text=c?c.text:(INFO[t]||"");
+  return `${text?esc(text)+" ":""}<button class="btn" type="button" data-info-edit="${t}">${text?"Изменить":"Добавить"}</button>`;
+}
 function taskRows(d,p){
   const ok=canTick(p), it=itemsFor(d,p);
   const row=x=>{
@@ -200,7 +205,7 @@ function taskRows(d,p){
     const wait=blocked?`ждёт: сначала ${x.lock.map(q=>NAMES[q]).join(", ")}${x.t==="dishPM"?" моет посуду до обеда":" делает пропущенное"}`:"";
     const tag=(dt||wait)?`<span class="from">${[dt,wait].filter(Boolean).join(" · ")}</span>`:(!on&&overdue(d,x.t)?'<span class="late">просрочено</span>':"");
     const can=!on&&!blocked&&iso(d)===iso(today);
-    return `<label class="task${on?" done":""}${ok&&!locked?"":" locked"}${can?" can":""}"><input type="checkbox" data-k="${x.k}" data-p="${p}" ${on?"checked":""} ${ok&&!locked?"":"disabled"}><span class="t">${TASKS[x.t][0]}<button type="button" class="info" data-info="${x.k}" aria-label="Справка" aria-expanded="${infoOpen.has(x.k)}">i</button>${tag}</span><span class="b">${TASKS[x.t][1]}</span></label>${infoOpen.has(x.k)?infoBox(x.t):""}`;
+    return `<label class="task${on?" done":""}${ok&&!locked?"":" locked"}${can?" can":""}"><input type="checkbox" data-k="${x.k}" data-p="${p}" ${on?"checked":""} ${ok&&!locked?"":"disabled"}><span class="t">${TASKS[x.t][0]}${infoMap[x.t]||INFO[x.t]?`<button type="button" class="info" data-info="${x.k}" aria-label="Справка" aria-expanded="${infoOpen.has(x.k)}">i</button>`:""}${tag}</span><span class="b">${TASKS[x.t][1]}</span></label>${infoOpen.has(x.k)?infoBox(x.t):""}`;
   };
   return it.own.map(row).join("")+(it.car.length?`<div class="carry">Перенесено с прошлых дней</div>`+it.car.map(row).join(""):"");
 }
@@ -313,9 +318,9 @@ function renderSum(){
   return h+`<p class="note">«Вовремя» значит, что дело отмечено в тот же день, на который оно назначено. Награды и наказаний нет, только звания.</p>`;
 }
 function renderRules(){
-  const rows=ORDER.map(t=>`<tr><td>${TASKS[t][0]}</td><td class="n">${TASKS[t][1]}</td><td>${FREQ[t][0]}</td><td>${FREQ[t][1]}</td></tr>`).join("");
+  const rows=ORDER.map(t=>`<tr><td>${TASKS[t][0]}</td><td class="n">${TASKS[t][1]}</td><td>${FREQ[t][0]}</td><td>${FREQ[t][1]}</td><td>${infoCell(t)}</td></tr>`).join("");
   const tot=CYCLE.flat().reduce((s,g)=>s+sumPts(g),0);
-  return `<div class="bar"><h2>Задания и баллы</h2></div><div class="scroll rules"><table><thead><tr><th>Задание</th><th>Баллы</th><th>Кто делает</th><th>Как часто</th></tr></thead><tbody>${rows}</tbody></table></div>
+  return `<div class="bar"><h2>Задания и баллы</h2></div><div class="scroll rules"><table><thead><tr><th>Задание</th><th>Баллы</th><th>Кто делает</th><th>Как часто</th><th>Справка</th></tr></thead><tbody>${rows}</tbody></table></div>
    <p class="note">Баллы указаны на каждого человека. Мусор и вода делаются вдвоём, и оба получают полные баллы. Мусор выносят каждый день, воду приносят через день. Посуда: 3 балла утром и 3 балла после обеда. За 4 дня набирается ${tot} баллов: 4 человека × ${tot/16} баллов × 4 дня.</p>`;
 }
 function render(){
