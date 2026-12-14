@@ -289,7 +289,7 @@ function renderSum(){
   let h=`<div class="bar"><span class="seg"><button class="nbtn" data-sm="week" aria-pressed="${sumMode==="week"}">Неделя</button><button class="nbtn" data-sm="month" aria-pressed="${sumMode==="month"}">Месяц</button></span>
    <button class="nbtn" data-sp="-1" aria-label="Назад">←</button><h2>${label}</h2><button class="nbtn" data-sp="1" aria-label="Вперёд">→</button><button class="nbtn" data-sp="0">Сейчас</button></div>`;
   if(live)h+=`<p class="status">Период ещё идёт, считаются только закрытые дни. Итоги предварительные.</p>`;
-  h+=A.titles.length?A.titles.map(t=>`<div class="ttl"><span class="ic">${t.icon}</span><span><b>${t.title}: ${t.people.map(nm).join(", ")}</b><small>${t.detail}</small></span></div>`).join(""):`<p class="note">За этот период звания пока не выданы: данных мало.</p>`;
+  h+=A.titles.length?A.titles.map(t=>`<div class="ttl"><span class="ic">${t.icon}</span><span><b>${t.title}: ${t.people.map(nm).join(", ")}</b><small>${t.detail}. ${t.roast}</small></span></div>`).join(""):`<p class="note">За этот период звания пока не выданы: данных мало.</p>`;
   h+=`<div class="scroll"><table><thead><tr><th>Кто</th><th>Сделано</th><th>Вовремя</th><th>Пропущено</th></tr></thead><tbody>`+
     A.st.map((x,p)=>`<tr><td>${nm(p)}</td><td class="n">${x.ok+x.late} из ${x.tot}</td><td class="n">${x.tot?Math.round(x.ok/x.tot*100)+"%":"—"}</td><td class="n">${x.late+x.open}</td></tr>`).join("")+`</tbody></table></div>`;
   const ws=[];

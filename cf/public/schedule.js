@@ -100,24 +100,47 @@ function overseerStats(done,doneAt,from,to,today){
   return res;
 }
 // Звания за период. people — индексы победителей. Если звание получили все четверо, его не выдаём.
+// Подписи без рода («сделал/сделала»), чтобы подходили всем; для разнообразия подпись выбирается по периоду.
+const bl=n=>n+" "+((n%10===1&&n%100!==11)?"балл":(n%10>=2&&n%10<=4&&(n%100<10||n%100>=20))?"балла":"баллов");
+const ROAST={
+  work:["Пашет, пока остальные говорят «потом».","Рабочая лошадь семьи. Овёс не предлагаем, зато есть уважение.","Если бы пылесос умел любить, он выбрал бы это имя."],
+  fast:["Не успеешь сказать «сейчас» — уже сделано.","Скорость света, только с тряпкой.","Дела боятся и сами выстраиваются в очередь."],
+  clean:["Благодарим родителей за такое воспитание.","Родители, можете выдохнуть: вырастили не зря.","Золото, а не дети. Берегите, таких мало."],
+  later:["«Сделаю потом» — и действительно сделано. На следующий день.","Дедлайн для таких людей — это рекомендация.","Каждый день в долг, каждый день с извинениями."],
+  ghost:["Дела были, человека не было. Дела так и остались.","Стёрлось из памяти всё, кроме слова «отдых».","Пылесос ждёт до сих пор. Он уже не злится, он грустит."],
+  couch:["Знает всё о диване и ничего о тряпке.","Больше всех бережёт силы. Для чего, пока неизвестно.","Диван обязан отметить такую преданность."],
+  bestov:["Железная рука, бархатный голос, чистая кухня.","Под таким надзором даже пыль сама себя собирает.","Надзирать — искусство. Вот настоящий мастер."],
+  worstov:["Надзиратель в отпуске: все видели, никто не боялся.","Следил так, что дела не заметили.","С таким надзором можно просто ничего не делать. Все так и сделали."],
+  worst:["Позор семьи вручается с почётом. Родителям — валерьянка.","Тут уж либо исправляться, либо привыкать к титулу.","Каждая семья должна знать своего героя. Вот он."]
+};
 function awards(done,doneAt,from,to,today){
   const st=stats(done,doneAt,from,to,today), ov=overseerStats(done,doneAt,from,to,today), out=[];
+  const seed=Math.max(0,dayN(from));
   const pick=(vals,max,cond)=>{
     const idx=vals.map((v,i)=>[v,i]).filter(([v])=>v!==null&&cond(v));
     if(!idx.length)return [];
     const best=(max?Math.max:Math.min)(...idx.map(x=>x[0]));
     return idx.filter(x=>x[0]===best).map(x=>x[1]);
   };
-  const add=(icon,title,people,detail,allowAll)=>{if(people.length&&(allowAll||people.length<NAMES.length))out.push({icon,title,people,detail})};
-  const done_=st.map(x=>x.ok+x.late);
-  let w=pick(done_,true,v=>v>0); add("🏆","Главный трудяга",w,w.length?done_[w[0]]+" баллов сделано":"");
-  const rate=st.map(x=>x.tot?x.ok/x.tot:null);
-  w=pick(rate,true,v=>v>0); add("⚡","Самый оперативный",w,w.length?Math.round(rate[w[0]]*100)+"% дел сделано вовремя":"");
-  const miss=st.map(x=>x.late+x.open);
-  w=pick(miss,true,v=>v>0); add("🐌","Король пропусков",w,w.length?miss[w[0]]+" баллов не сделано вовремя":"");
-  w=NAMES.map((_,i)=>i).filter(i=>st[i].tot>0&&miss[i]===0); add("💎","Безупречные",w,"ни одного пропуска",true);
-  const orate=ov.map(x=>x.tot?x.miss/x.tot:null);
-  w=pick(orate,false,v=>v!==null); add("🕵️","Лучший надзиратель",w,w.length?"в его недели пропущено "+Math.round(orate[w[0]]*100)+"% дел":"",true);
+  let n=0;
+  const add=(icon,title,people,detail,roast,allowAll)=>{
+    if(!people.length||(!allowAll&&people.length>=NAMES.length))return;
+    const r=ROAST[roast]; out.push({icon,title,people,detail,roast:r[(seed+n++)%r.length]});
+  };
+  const doneP=st.map(x=>x.ok+x.late), miss=st.map(x=>x.late+x.open), rate=st.map(x=>x.tot?x.ok/x.tot:null);
+  let w=pick(doneP,true,v=>v>0); add("🐴","Рабочая лошадь",w,w.length?bl(doneP[w[0]])+" сделано":"","work");
+  w=pick(rate,true,v=>v>0); add("⚡","Мистер Молния",w,w.length?Math.round(rate[w[0]]*100)+"% дел сделано вовремя":"","fast");
+  w=NAMES.map((_,i)=>i).filter(i=>st[i].tot>0&&miss[i]===0); add("💎","Гордость родителей",w,"ни одного пропуска","clean",true);
+  const late=st.map(x=>x.late);
+  w=pick(late,true,v=>v>0); add("🐢","Герой «потом»",w,w.length?bl(late[w[0]])+" сделано с опозданием":"","later");
+  const open=st.map(x=>x.open);
+  w=pick(open,true,v=>v>0); add("👻","Призрак недели",w,w.length?bl(open[w[0]])+" так и не сделано":"","ghost");
+  const lowDone=st.map((x,i)=>x.tot?doneP[i]:null);
+  w=pick(lowDone,false,v=>true); if(w.length&&doneP[w[0]]<Math.max(...doneP)) add("🛋️","Диванный эксперт",w,bl(doneP[w[0]])+" сделано, меньше всех","couch");
+  const orate=ov.map(x=>x.tot?x.miss/x.tot:null), have=orate.filter(v=>v!==null).length;
+  w=pick(orate,false,v=>true); add("🕵️","Лучший надзиратель",w,w.length?"в недели этого надзирателя пропущено "+Math.round(orate[w[0]]*100)+"% дел":"","bestov",true);
+  if(have>1){const bw=w; w=pick(orate,true,v=>true).filter(i=>!bw.includes(i)); add("🤡","Худший надзиратель",w,w.length?"в недели этого надзирателя пропущено "+Math.round(orate[w[0]]*100)+"% дел":"","worstov")}
+  w=pick(miss,true,v=>v>0); add("💩","Худший из худших",w,w.length?bl(miss[w[0]])+" не сделано вовремя":"","worst");
   return {st,ov,orate,titles:out};
 }
 if(typeof module!=="undefined")module.exports={NAMES,DEFHUE,HUES,TASKS,ORDER,FREQ,DEADLINE,DEFAULT_DEADLINE,CYCLE,DAYS,SHORT,MONTHS,REF,iso,addDays,dow,monday,dayN,fmt,assign,sumPts,key,CARRY_FROM,carried,lockedBy,INFO,overseer,stats,overseerStats,awards};

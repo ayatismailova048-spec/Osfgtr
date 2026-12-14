@@ -109,7 +109,7 @@ export class Family extends DurableObject {
         const { done, doneAt } = this.doneMap(d, 40);
         const aw = S.awards(done, doneAt, a, b, d);
         if (aw.titles.length) {
-          const body = aw.titles.map(t => `${t.icon} ${t.title}: ${t.people.map(i => S.NAMES[i]).join(", ")} (${t.detail})`).join("\n");
+          const body = aw.titles.map(t => `${t.icon} ${t.title}: ${t.people.map(i => S.NAMES[i]).join(", ")} (${t.detail}). ${t.roast}`).join("\n");
           const title = slot === "wk" ? "Итоги недели" : "Итоги месяца";
           for (const w of ["k0", "k1", "k2", "k3", "parent"]) await this.pushTo(w, { title, body, tag: slot });
         }
