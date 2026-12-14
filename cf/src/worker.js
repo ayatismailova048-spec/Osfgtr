@@ -100,7 +100,7 @@ export class Family extends DurableObject {
         const lines = status.map(s => `${S.NAMES[s.p]}: ${s.can.length ? leftText(s.can) : "сейчас делать нечего"}.`);
         await this.pushTo("parent", { title: "Дела на сегодня, " + S.fmt(d), body: lines.join("\n"), tag: "am" });
       } else if (slot === "r13") {
-        for (const s of status) if (s.left.includes("dishAM")) await this.pushTo("k" + s.p, { title: "Посуда до обеда", body: "Мытьё посуды до обеда ещё не отмечено.", tag: "r13" });
+        for (const s of status) if (s.can.includes("dishAM")) await this.pushTo("k" + s.p, { title: "Посуда до обеда", body: "Мытьё посуды до обеда ещё не отмечено.", tag: "r13" });
       } else if (slot === "r18") {
         for (const s of status) if (s.can.length) await this.pushTo("k" + s.p, { title: "Осталось сделать", body: leftText(s.can), tag: "r18" });
       } else if (slot === "r20") {
