@@ -56,12 +56,13 @@ function carried(done,d,p,doneAt){
 }
 // Очередь по типу дела: пока не сделано такое же дело за более раннюю дату, никто не может отметить более позднее.
 // Возвращает людей, у кого висит самое раннее несделанное такое дело (может включать самого p).
+const grp=t=>t==='dishAM'||t==='dishPM'?'dish':t;  // посуда до и после обеда — одно дело
 function lockedBy(done,now,o,t){
   if(o>now)return [];
   const from=addDays(now,-7), start=from<CARRY_FROM?CARRY_FROM:from;
   for(let x=start;x<o;x=addDays(x,1)){
     const who=[];
-    assign(x).forEach((l,q)=>{if(l.includes(t)&&!done.has(key(x,q,t)))who.push(q)});
+    assign(x).forEach((l,q)=>l.forEach(u=>{if(grp(u)===grp(t)&&!done.has(key(x,q,u))&&!who.includes(q))who.push(q)}));
     if(who.length)return who;
   }
   // посуда после обеда ждёт посуду до обеда того же дня
