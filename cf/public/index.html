@@ -66,7 +66,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 .task{display:flex;gap:10px;align-items:flex-start;padding:9px 6px;border-radius:8px;cursor:pointer;min-height:44px}
 .task:hover{background:var(--bg)}
 .task input{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:var(--accent)}
-.task.can{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}.task.can:hover{background:var(--accent-soft)}
+.task.can{background:hsl(var(--h) 62% var(--pl) / .2);box-shadow:inset 3px 0 0 hsl(var(--h) 62% var(--pl))}.task.can:hover{background:hsl(var(--h) 62% var(--pl) / .28)}
 .task.locked{cursor:default}.task.locked:hover{background:none}
 .task span.t{flex:1;min-width:0}
 .task .b{font-variant-numeric:tabular-nums;font-size:12px;font-weight:600;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:1px 6px;flex:none}
@@ -174,11 +174,11 @@ function taskRows(d,p){
   const ok=canTick(p), it=itemsFor(d,p);
   const row=x=>{
     const on=x.on;
-    const locked=!on&&x.lock&&x.lock.length>0&&!parent();
+    const blocked=!on&&x.lock&&x.lock.length>0, locked=blocked&&!parent();
     const dt=x.from?`с ${x.from.getDate()} ${MONTHS[x.from.getMonth()]}`:"";
-    const wait=locked?`ждёт: сначала ${x.lock.includes(p)&&x.lock.length===1?"вы делаете своё пропущенное":x.lock.filter(q=>q!==p).map(q=>NAMES[q]).join(", ")+(x.t==="dishPM"?" моет посуду до обеда":" делает пропущенное")}`:"";
+    const wait=blocked?`ждёт: сначала ${x.lock.map(q=>NAMES[q]).join(", ")}${x.t==="dishPM"?" моет посуду до обеда":" делает пропущенное"}`:"";
     const tag=(dt||wait)?`<span class="from">${[dt,wait].filter(Boolean).join(" · ")}</span>`:(!on&&overdue(d,x.t)?'<span class="late">просрочено</span>':"");
-    const can=!on&&!locked&&!parent()&&me&&p===me.person&&iso(d)===iso(today);
+    const can=!on&&!blocked&&iso(d)===iso(today);
     return `<label class="task${on?" done":""}${ok&&!locked?"":" locked"}${can?" can":""}"><input type="checkbox" data-k="${x.k}" data-p="${p}" ${on?"checked":""} ${ok&&!locked?"":"disabled"}><span class="t">${TASKS[x.t][0]}${INFO[x.t]?`<button type="button" class="info" data-info="${x.k}" aria-label="Справка" aria-expanded="${infoOpen.has(x.k)}">i</button>`:""}${tag}</span><span class="b">${TASKS[x.t][1]}</span></label>${INFO[x.t]&&infoOpen.has(x.k)?`<div class="infobox">${INFO[x.t]}</div>`:""}`;
   };
   return it.own.map(row).join("")+(it.car.length?`<div class="carry">Перенесено с прошлых дней</div>`+it.car.map(row).join(""):"");

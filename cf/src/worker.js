@@ -91,12 +91,15 @@ export class Family extends DurableObject {
   async tick() {
     const n = nowParts(), d = todayDate(), ds = S.iso(d);
     let status = null;
-    for (const [slot, from, to] of [["r13", 13, 15], ["r18", 18, 20], ["r20", 20, 22], ["digest", 21, 24]]) {
+    for (const [slot, from, to] of [["am", 9, 12], ["r13", 13, 15], ["r18", 18, 20], ["r20", 20, 22], ["digest", 21, 24]]) {
       if (n.h < from || n.h >= to) continue;
       if (this.q("SELECT 1 FROM sent WHERE k=?", ds + "_" + slot).length) continue;
       this.q("INSERT INTO sent (k) VALUES (?)", ds + "_" + slot);
       status = status || this.dayStatus(d);
-      if (slot === "r13") {
+      if (slot === "am") {
+        const lines = status.map(s => `${S.NAMES[s.p]}: ${s.can.length ? leftText(s.can) : "сейчас делать нечего"}.`);
+        await this.pushTo("parent", { title: "Дела на сегодня, " + S.fmt(d), body: lines.join("\n"), tag: "am" });
+      } else if (slot === "r13") {
         for (const s of status) if (s.left.includes("dishAM")) await this.pushTo("k" + s.p, { title: "Посуда до обеда", body: "Мытьё посуды до обеда ещё не отмечено.", tag: "r13" });
       } else if (slot === "r18") {
         for (const s of status) if (s.can.length) await this.pushTo("k" + s.p, { title: "Осталось сделать", body: leftText(s.can), tag: "r18" });
